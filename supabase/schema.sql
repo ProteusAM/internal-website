@@ -167,10 +167,16 @@ $$;
 -- ---------------------------------------------------------------------
 
 -- Création de compte : refusée si l'adresse n'a pas été invitée.
+-- La 1re connexion se fait obligatoirement par lien e-mail (preuve que l'on
+-- possède la boîte mail) : une inscription directe avec mot de passe via
+-- l'API est refusée. Le mot de passe se définit ensuite dans le site.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare inv public.invitations;
 begin
+  if coalesce(new.encrypted_password, '') <> '' then
+    raise exception 'Inscription refusée : première connexion par lien e-mail uniquement';
+  end if;
   select * into inv from public.invitations where email = lower(new.email);
   if not found then
     raise exception 'Inscription refusée : % n''a pas été invité·e', new.email;
@@ -188,13 +194,19 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Profils : e-mail non modifiable ; seul le Board change un profil d'accès.
+-- Profils : e-mail non modifiable ; seul le Board change un profil d'accès ;
+-- personne ne modifie un profil supérieur au sien.
+-- (v3-securite.sql remplace cette fonction par une version qui protège aussi
+--  la présidence : relancez-le si vous relancez ce fichier.)
 create or replace function public.guard_profile() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then return new; end if;  -- SQL Editor / admin
   if new.id <> old.id or new.email is distinct from old.email then
     raise exception 'Ce champ ne peut pas être modifié';
+  end if;
+  if old.role > public.my_role() then
+    raise exception 'Impossible de modifier un profil supérieur au vôtre';
   end if;
   if new.role <> old.role and public.my_role() < 4 then
     raise exception 'Seul le Board peut changer un profil d''accès';
@@ -282,7 +294,7 @@ drop policy if exists pf_update on public.profiles;
 drop policy if exists pf_delete on public.profiles;
 create policy pf_select on public.profiles for select to authenticated using (id = auth.uid() or public.can_view('membres'));
 create policy pf_update on public.profiles for update to authenticated using (public.can_edit('membres')) with check (public.can_edit('membres'));
-create policy pf_delete on public.profiles for delete to authenticated using (public.can_edit('membres') and id <> auth.uid());
+create policy pf_delete on public.profiles for delete to authenticated using (public.can_edit('membres') and id <> auth.uid() and role <= public.my_role());
 
 -- Invitations : gérées par ceux qui éditent « Membres », sans pouvoir inviter au-dessus de leur profil.
 drop policy if exists in_select on public.invitations;
@@ -321,20 +333,28 @@ revoke all on all tables in schema public from anon;
 -- « Automatically expose new tables » a été décoché à la création du projet).
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on
-  public.invitations, public.profiles, public.settings, public.projects,
+  public.invitations, public.settings, public.projects,
   public.transactions, public.events, public.partners
   to authenticated;
+-- Profils : droits colonne par colonne (les colonnes ajoutées plus tard,
+-- comme is_president en v2, restent ainsi invisibles même si ce fichier est relancé).
+revoke all on public.profiles from authenticated;
+grant select (id, email, nom, role, pole, promo, cotisation, statut, created_at) on public.profiles to authenticated;
+grant update (nom, role, pole, promo, cotisation, statut) on public.profiles to authenticated;
+grant delete on public.profiles to authenticated;
 grant execute on function public.my_role(), public.page_level(text, text),
   public.can_view(text), public.can_edit(text), public.dashboard_stats()
   to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. Temps réel (mises à jour en direct entre membres)
+--    Pas la table invitations : les suppressions sont diffusées à tous les
+--    connectés sans passer par les règles d'accès, et sa clé est l'e-mail.
 -- ---------------------------------------------------------------------
 do $$
 declare t text;
 begin
-  foreach t in array array['transactions','projects','events','partners','profiles','settings','invitations'] loop
+  foreach t in array array['transactions','projects','events','partners','profiles','settings'] loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
     exception when duplicate_object then null;

@@ -19,6 +19,7 @@ Comptez environ 30 minutes pour la mise en place.
 | `config.js` | **À remplir** : adresse et clé publique de votre projet Supabase |
 | `supabase/schema.sql` | Tables, règles d'accès et invitations (à exécuter une fois dans Supabase) |
 | `supabase/v2.sql` | Mise à jour v2 : accueil, espaces projet, documents, réglages présidence (à exécuter après `schema.sql`) |
+| `supabase/v3-securite.sql` | Mise à jour v3 : renforcement de la sécurité (à exécuter après `v2.sql`, et à relancer si vous relancez `schema.sql`) |
 | `robots.txt`, `.nojekyll` | Non-référencement et compatibilité GitHub Pages |
 | `.github/workflows/keepalive.yml` | Empêche la mise en pause du projet Supabase gratuit (facultatif) |
 
@@ -153,6 +154,17 @@ Niveaux par défaut, modifiables par le Board depuis la page **Accès** :
 | Le lien de connexion renvoie vers une mauvaise page | Vérifiez **Site URL** et **Redirect URLs** dans Supabase. |
 | « Trop de demandes d'e-mail » | Configurez un SMTP dédié (étape 2.3) ou utilisez un mot de passe. |
 | Données qui ne chargent plus | Le projet Supabase est peut-être en pause : relancez-le dans le tableau de bord. |
+
+## Version 3 : sécurité renforcée
+
+Supabase → **SQL Editor** → **New query** → collez tout `supabase/v3-securite.sql` → **Run**.
+
+- La **première connexion** se fait obligatoirement par **lien e-mail** ; le mot de passe se définit ensuite dans le site (bouton « Mot de passe »).
+- Personne ne peut modifier ni supprimer un profil **supérieur au sien** ; l'accès présidence ne change que depuis la page Réglages.
+- Les documents de projet acceptent PDF, images, documents Office/LibreOffice, textes, archives ZIP et fichiers techniques (CATIA, etc.), mais plus les pages web (HTML, SVG).
+- La page n'accepte plus de scripts venant d'autres sites que le sien et jsDelivr (avec vérification d'empreinte), et ne communique qu'avec le projet Supabase de l'antenne. **Si vous changez de projet Supabase**, mettez aussi à jour son adresse dans la balise `Content-Security-Policy` de `index.html`.
+
+À régler aussi dans Supabase → **Authentication** : *Confirm email* activé, *Secure password change* activé, longueur minimale du mot de passe ≥ 10, et dans **URL Configuration** les *Redirect URLs* limitées à l'adresse du site.
 
 ## Version 2 : accueil, espaces projet, réglages
 

@@ -298,7 +298,7 @@ function spent(pid){return S.tx.filter(t=>t.projet===pid&&t.sens==="sortie"&&!is
 function brandCur(){return S.brandDraft||S.branding||{};}
 function brandName(){return String(brandCur().nom||"").trim()||"ProteusBoard";}
 function brandTitleHTML(){const n=brandName();return n==="ProteusBoard"?"Proteus<br>Board":esc(n);}
-function brandLogo(size,cls="brand-logo"){const l=brandCur().logo;return l&&/^data:image\/(png|jpeg|webp);base64,/.test(l)?`<img class="${cls}" src="${l}" alt="" width="${size}" height="${size}">`:"";}
+function brandLogo(size,cls="brand-logo"){const l=brandCur().logo;return l&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(l)?`<img class="${cls}" src="${l}" alt="" width="${size}" height="${size}">`:"";}
 function hexRGB(h){const n=parseInt(h.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
 function luminance(h){const [r,g,b]=hexRGB(h).map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});return 0.2126*r+0.7152*g+0.0722*b;}
 function applyBranding(){
@@ -341,11 +341,9 @@ function screenLogin(msg, kind){
     const em=email(); if(!em){toast("Saisissez votre adresse e-mail.");return;}
     e.target.disabled=true; e.target.textContent="Envoi…";
     const {error} = await sb.auth.signInWithOtp({email:em, options:{shouldCreateUser:true, emailRedirectTo:siteUrl}});
-    if(error){
-      const m = /database error|invit/i.test(error.message) ? "Cette adresse n'a pas été invitée. Demandez au Board de vous inviter depuis la page Membres."
-        : /rate|seconds/i.test(error.message) ? "Trop de demandes d'e-mail. Patientez quelques minutes puis réessayez." : error.message;
-      screenLogin(m,"err");
-    } else screenLogin("Lien envoyé à "+em+". Ouvrez-le depuis cet appareil.","ok");
+    /* Même réponse que l'adresse soit invitée ou non : on ne révèle pas qui est membre. */
+    if(error && /rate|seconds/i.test(error.message)) screenLogin("Trop de demandes d'e-mail. Patientez quelques minutes puis réessayez.","err");
+    else screenLogin("Si cette adresse est invitée, un lien de connexion vient de lui être envoyé. Ouvrez-le depuis cet appareil. Rien reçu ? Vérifiez vos spams ou demandez au Board de vous inviter.","ok");
   });
   form.addEventListener("submit", async e=>{
     e.preventDefault();
@@ -617,7 +615,7 @@ function pReglages(){
     <section class="block" style="margin-top:0"><h2>Nom principal</h2><div class="panel pad"><div class="f"><label for="brand-name">Nom affiché en haut à gauche, sur l'écran de connexion et dans l'onglet</label><input id="brand-name" data-keep value="${esc(b.nom||"")}" placeholder="ProteusBoard" maxlength="40"></div></div></section>
     <section class="block"><h2>Couleur du site</h2><div class="panel pad"><div class="swatches">${COLOR_PRESETS.map(([c,l])=>`<button class="swatch ${cur===c?"on":""}" style="--c:${c}" data-color="${c}" aria-label="${esc(l)}" title="${esc(l)}"></button>`).join("")}<label class="swatch custom" title="Couleur personnalisée"><input type="color" id="brand-color" value="${esc(cur)}" aria-label="Couleur personnalisée"></label></div><p class="hint">Couleur actuelle : <span class="mono">${esc(cur)}</span>. Le texte posé dessus passe automatiquement en noir ou en blanc pour rester lisible.</p></div></section>
     <section class="block"><h2>Logo de l'association</h2><div class="panel pad logo-set">
-      <div class="logo-preview">${b.logo?`<img src="${b.logo}" alt="Logo actuel" width="96" height="96">`:'<span class="hint">Aucun logo</span>'}</div>
+      <div class="logo-preview">${b.logo&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo)?`<img src="${b.logo}" alt="Logo actuel" width="96" height="96">`:'<span class="hint">Aucun logo</span>'}</div>
       <div><p class="hint" style="margin-top:0">Format carré (1:1). Toute image est recadrée au centre et réduite à 256 × 256 px. PNG, JPG ou WebP.</p>
       <div class="actions"><label class="btn"><input type="file" id="brand-logo" accept="image/png,image/jpeg,image/webp" hidden>Choisir une image</label>${b.logo?`<button class="btn" data-act="logo-remove">Retirer le logo</button>`:""}</div></div>
     </div></section>
@@ -949,7 +947,9 @@ async function sendLink(email){
 function exportCSV(){
   const head=["date","type","libelle","montant","categorie","tiers","projet","statut"];
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-  const lines=[head.join(";"),...[...S.tx].sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(t=>[t.date,t.sens==="sortie"?"Sortie":"Entrée",t.libelle,(t.sens==="sortie"?"-":"")+String(num(t.montant)).replace(".",","),t.categorie,t.tiers,S.projects.find(p=>p.id===t.projet)?.nom||"",isFuture(t)?"Prévisionnel":"Réalisé"].map(q).join(";"))];
+  /* Texte libre : une apostrophe devant = + - @ empêche Excel de l'exécuter comme une formule. */
+  const tq=v=>q(/^[=+\-@\t\r]/.test(String(v??""))?"'"+v:v);
+  const lines=[head.join(";"),...[...S.tx].sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(t=>[q(t.date),q(t.sens==="sortie"?"Sortie":"Entrée"),tq(t.libelle),q((t.sens==="sortie"?"-":"")+String(num(t.montant)).replace(".",",")),tq(t.categorie),tq(t.tiers),tq(S.projects.find(p=>p.id===t.projet)?.nom||""),q(isFuture(t)?"Prévisionnel":"Réalisé")].join(";"))];
   const blob=new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`proteus-finances-${todayISO}.csv`; document.body.append(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);

@@ -99,6 +99,23 @@ Un projet Supabase gratuit **se met en pause après 7 jours sans activité** (on
 2. Ajoutez `SUPABASE_URL` et `SUPABASE_ANON_KEY` (mêmes valeurs que `config.js`).
 3. Le fichier `.github/workflows/keepalive.yml` contacte alors Supabase tous les 3 jours. Vérifiez sa première exécution dans l'onglet **Actions** (bouton **Run workflow** pour tester).
 
+## Développement local (environnement de DEV séparé)
+
+Pour tester sans toucher aux données réelles, utilisez un **second projet Supabase** réservé au développement.
+
+1. Créez un projet Supabase « dev » et appliquez-lui les scripts de `supabase/` (dans l'ordre : `schema.sql`, `v2.sql`, `v3-securite.sql`).
+2. Copiez `config.local.example.js` en `config.local.js` et mettez-y l'URL et la clé *publishable* du projet de dev. `config.local.js` est ignoré par Git : il ne part jamais sur GitHub.
+3. Ajoutez l'adresse du projet de dev dans la balise `Content-Security-Policy` de `index.html` (`connect-src`, en `https://` et en `wss://`).
+4. Lancez un petit serveur local depuis ce dossier : `python -m http.server 8000`, puis ouvrez `http://localhost:8000`. La console affiche « Environnement DEV ».
+
+Le site publié (GitHub Pages) n'essaie jamais de charger `config.local.js` : il utilise toujours `config.js` (production).
+
+| | Développement | Production |
+|---|---|---|
+| Fichier | `config.local.js` (local, ignoré par Git) | `config.js` (versionné) |
+| Projet Supabase | projet « dev » | projet de l'antenne |
+| Secrets CI | — | GitHub → Settings → Secrets (`SUPABASE_URL`, `SUPABASE_ANON_KEY`) |
+
 ---
 
 ## Profils et niveaux d'accès

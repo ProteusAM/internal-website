@@ -1,6 +1,8 @@
 secrets.md
 .env
 .env.*
+!.env.example
+config.local.js
 *.key
 *.pem
 credentials*.json

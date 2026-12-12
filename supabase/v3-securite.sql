@@ -13,18 +13,18 @@
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- 1. Première connexion par lien e-mail uniquement
---    Une inscription directe avec mot de passe via l'API est refusée :
---    sans cela, quelqu'un qui devine une adresse invitée pourrait créer
---    le compte à la place de la personne, sans accès à sa boîte mail.
+-- 1. Création de compte réservée aux adresses invitées
+--    (Correctif v3.1 : la première version refusait tout compte avec mot
+--    de passe, or Supabase en attribue un temporaire même aux comptes créés
+--    par lien e-mail : plus aucun nouveau membre ne pouvait se connecter.)
+--    La preuve de possession de la boîte mail vient du réglage
+--    « Confirm email », obligatoire : un compte non confirmé ne peut pas se
+--    connecter, et le lien e-mail efface tout mot de passe posé avant.
 -- ---------------------------------------------------------------------
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare inv public.invitations;
 begin
-  if coalesce(new.encrypted_password, '') <> '' then
-    raise exception 'Inscription refusée : première connexion par lien e-mail uniquement';
-  end if;
   select * into inv from public.invitations where email = lower(new.email);
   if not found then
     raise exception 'Inscription refusée : % n''a pas été invité·e', new.email;

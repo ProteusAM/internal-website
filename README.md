@@ -159,7 +159,7 @@ Niveaux par défaut, modifiables par le Board depuis la page **Accès** :
 
 Supabase → **SQL Editor** → **New query** → collez tout `supabase/v3-securite.sql` → **Run**.
 
-- La **première connexion** se fait obligatoirement par **lien e-mail** ; le mot de passe se définit ensuite dans le site (bouton « Mot de passe »).
+- La **première connexion** se fait par **lien e-mail** ; le mot de passe se définit ensuite dans le site (bouton « Mot de passe »). Cette garantie repose sur le réglage *Confirm email* ci-dessous, qui doit rester activé.
 - Personne ne peut modifier ni supprimer un profil **supérieur au sien** ; l'accès présidence ne change que depuis la page Réglages.
 - Les documents de projet acceptent PDF, images, documents Office/LibreOffice, textes, archives ZIP et fichiers techniques (CATIA, etc.), mais plus les pages web (HTML, SVG).
 - La page n'accepte plus de scripts venant d'autres sites que le sien et jsDelivr (avec vérification d'empreinte), et ne communique qu'avec le projet Supabase de l'antenne. **Si vous changez de projet Supabase**, mettez aussi à jour son adresse dans la balise `Content-Security-Policy` de `index.html`.

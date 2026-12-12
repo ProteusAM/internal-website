@@ -1,0 +1,7 @@
+secrets.md
+.env
+.env.*
+*.key
+*.pem
+credentials*.json
+.claude/settings.local.json
